@@ -14,7 +14,7 @@ jobs:
       - name: Build OpenCode inside FreeBSD VM
         uses: vmactions/freebsd-vm@v1
         with:
-          release: "15.1-RELEASE"
+          release: "15.1"
           mem: 12288
           cpu: 4
           prepare: |
