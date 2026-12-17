@@ -1,0 +1,47 @@
+name: Build OpenCode for FreeBSD
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-freebsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build OpenCode inside FreeBSD VM
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "15.1"
+          mem: 12288
+          cpu: 4
+          prepare: |
+            pkg update -f
+            pkg install -y git-lite curl ca_root_nss gmake cmake ninja \
+              pkgconf rust cargo node24 npm-node24 ripgrep
+          run: |
+            set -e
+            mkdir -p ./artifact
+
+            if pkg install -y lang/bun || pkg install -y bun; then
+              echo "Installed bun from pkg"
+            else
+              echo "bun not found in pkg, ports will build dependencies if needed"
+            fi
+
+            git clone --depth 1 https://git.FreeBSD.org/ports.git /usr/ports
+            cd /usr/ports/misc/opencode
+
+            make BATCH=yes MAKE_JOBS_NUMBER=4 package
+
+            find /usr/ports/packages -name "*.pkg" -exec cp {} ./artifact/ \; || true
+            cp work/stage/usr/local/bin/opencode ./artifact/ 2>/dev/null || true
+
+      - name: Upload FreeBSD Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-freebsd-15.1
+          path: artifact/*
+          if-no-files-found: warn
