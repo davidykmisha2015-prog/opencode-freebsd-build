@@ -1,0 +1,51 @@
+name: Build OpenCode for FreeBSD
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-freebsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build OpenCode inside FreeBSD VM
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "15.1-RELEASE"
+          mem: 12288
+          cpu: 4
+          prepare: |
+            pkg update -f
+            pkg install -y git-lite curl ca_root_nss gmake cmake ninja \
+              pkgconf rust cargo node24 npm-node24 ripgrep
+          run: |
+            set -e
+            mkdir -p artifact
+
+            # Спроба поставити bun із pkg, якщо доступний у репозиторії VM
+            if pkg install -y bun; then
+              echo "Installed bun from pkg"
+            else
+              echo "bun not found in pkg, checking ports or release"
+            fi
+
+            # Якщо хочеш збирати саме через дерево портів FreeBSD:
+            git clone --depth 1 https://git.FreeBSD.org/ports.git /usr/ports
+            cd /usr/ports/misc/opencode
+
+            # Збираємо без clean, щоб забрати бінарник або пакет
+            make BATCH=yes MAKE_JOBS_NUMBER=4 package
+
+            # Копіюємо готовий .pkg файл (і залежності, якщо зібралися) у artifact
+            find /usr/ports/packages -name "*.pkg" -exec cp {} "$GITHUB_WORKSPACE/artifact/" \; || true
+            cp work/stage/usr/local/bin/opencode "$GITHUB_WORKSPACE/artifact/" 2>/dev/null || true
+
+      - name: Upload FreeBSD Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-freebsd-15.1
+          path: artifact/*
+          if-no-files-found: warn
