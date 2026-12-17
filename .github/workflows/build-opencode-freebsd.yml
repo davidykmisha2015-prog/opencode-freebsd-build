@@ -23,29 +23,31 @@ jobs:
               pkgconf rust cargo node24 npm-node24 ripgrep
           run: |
             set -e
-            mkdir -p artifact
+            mkdir -p /tmp/artifact
 
-            # Спроба поставити bun із pkg, якщо доступний у репозиторії VM
-            if pkg install -y bun; then
+            if pkg install -y lang/bun || pkg install -y bun; then
               echo "Installed bun from pkg"
             else
-              echo "bun not found in pkg, checking ports or release"
+              echo "bun not found in pkg, ports will build dependencies if needed"
             fi
 
-            # Якщо хочеш збирати саме через дерево портів FreeBSD:
             git clone --depth 1 https://git.FreeBSD.org/ports.git /usr/ports
             cd /usr/ports/misc/opencode
 
-            # Збираємо без clean, щоб забрати бінарник або пакет
             make BATCH=yes MAKE_JOBS_NUMBER=4 package
 
-            # Копіюємо готовий .pkg файл (і залежності, якщо зібралися) у artifact
-            find /usr/ports/packages -name "*.pkg" -exec cp {} "$GITHUB_WORKSPACE/artifact/" \; || true
-            cp work/stage/usr/local/bin/opencode "$GITHUB_WORKSPACE/artifact/" 2>/dev/null || true
+            find /usr/ports/packages -name "*.pkg" -exec cp {} /tmp/artifact/ \; || true
+            cp work/stage/usr/local/bin/opencode /tmp/artifact/ 2>/dev/null || true
+
+      - name: Copy artifact to runner workspace
+        run: |
+          mkdir -p "${{ runner.temp }}/artifact"
+          # Якщо vmactions/freebsd-vm монтує робочу директорію або копіює назад:
+          cp -r /tmp/artifact/* "${{ runner.temp }}/artifact/" 2>/dev/null || true
 
       - name: Upload FreeBSD Artifact
         uses: actions/upload-artifact@v4
         with:
           name: opencode-freebsd-15.1
-          path: artifact/*
+          path: /tmp/artifact/*
           if-no-files-found: warn
