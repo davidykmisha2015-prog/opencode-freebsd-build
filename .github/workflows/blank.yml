@@ -20,16 +20,10 @@ jobs:
           prepare: |
             pkg update -f
             pkg install -y git-lite curl ca_root_nss gmake cmake ninja \
-              pkgconf rust cargo node24 npm-node24 ripgrep
+              pkgconf rust node24 npm-node24 ripgrep
           run: |
             set -e
             mkdir -p ./artifact
-
-            if pkg install -y lang/bun || pkg install -y bun; then
-              echo "Installed bun from pkg"
-            else
-              echo "bun not found in pkg, ports will build dependencies if needed"
-            fi
 
             git clone --depth 1 https://git.FreeBSD.org/ports.git /usr/ports
             cd /usr/ports/misc/opencode
